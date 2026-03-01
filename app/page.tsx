@@ -1,65 +1,168 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { useState, useRef, useEffect } from "react";
+import { motion } from "framer-motion";
+import IntroOverlay from "@/components/IntroOverlay";
+import BirthdayHero from "@/components/birthday-hero";
+import { BirthdayTimeline } from "@/components/birthday-timeline";
+import DomeGallery from "@/components/DomeGallery";
+
+export default function Page() {
+  const [introDone, setIntroDone] = useState(false);
+  const [transitioning, setTransitioning] = useState(false);
+  const [showDome, setShowDome] = useState(false);
+
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const timelineRef = useRef<HTMLDivElement | null>(null);
+
+  /* -------------------------------------------------- */
+  /* 🎵 SMOOTH FADE-IN AUDIO */
+  /* -------------------------------------------------- */
+  const fadeInAudio = () => {
+    if (!audioRef.current) return;
+
+    const audio = audioRef.current;
+    audio.volume = 0;
+
+    audio.play().catch(() => {});
+
+    let volume = 0;
+    const fade = setInterval(() => {
+      if (volume < 0.4) {
+        volume += 0.01;
+        audio.volume = volume;
+      } else {
+        clearInterval(fade);
+      }
+    }, 150);
+  };
+
+  const handleIntroFinish = () => {
+    setIntroDone(true);
+
+    setTimeout(() => {
+      fadeInAudio();
+    }, 600);
+  };
+
+  /* -------------------------------------------------- */
+  /* 🎬 DETECT END OF TIMELINE */
+  /* -------------------------------------------------- */
+  // useEffect(() => {
+  //   const handleScroll = () => {
+  //     if (!timelineRef.current || transitioning || showDome) return;
+
+  //     const rect = timelineRef.current.getBoundingClientRect();
+  //     const reachedBottom = rect.bottom <= window.innerHeight + 50;
+
+  //     if (reachedBottom) {
+  //       setTransitioning(true);
+
+  //       // Optional: fade out music before dome
+  //       if (audioRef.current) {
+  //         const audio = audioRef.current;
+  //         let volume = audio.volume;
+
+  //         const fadeOut = setInterval(() => {
+  //           if (volume > 0.05) {
+  //             volume -= 0.02;
+  //             audio.volume = volume;
+  //           } else {
+  //             clearInterval(fadeOut);
+  //             audio.pause();
+  //           }
+  //         }, 150);
+  //       }
+
+  //       document.body.style.overflow = "hidden";
+
+  //       setTimeout(() => {
+  //         setShowDome(true);
+  //       }, 1200);
+  //     }
+  //   };
+
+  //   window.addEventListener("scroll", handleScroll);
+  //   return () => window.removeEventListener("scroll", handleScroll);
+  // }, [transitioning, showDome]);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      if (!timelineRef.current || transitioning || showDome) return;
+
+      const rect = timelineRef.current.getBoundingClientRect();
+      const reachedBottom = rect.bottom <= window.innerHeight + 50;
+
+      if (reachedBottom) {
+        setTransitioning(true);
+
+        // DO NOT pause audio
+        // Just transition visually
+
+        document.body.style.overflow = "hidden";
+
+        setTimeout(() => {
+          setShowDome(true);
+        }, 1200);
+      }
+    };
+
+    window.addEventListener("scroll", handleScroll);
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, [transitioning, showDome]);
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+    <main className="relative bg-black overflow-x-hidden">
+      {!introDone && <IntroOverlay onFinish={handleIntroFinish} />}
+
+      {/* HERO + TIMELINE */}
+      {!showDome && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: transitioning ? 0 : introDone ? 1 : 0 }}
+          transition={{ duration: 2 }}
+          className="bg-black"
+        >
+          <BirthdayHero />
+          <div ref={timelineRef}>
+            <BirthdayTimeline />
+          </div>
+        </motion.div>
+      )}
+
+      {/* BLACK SCREEN + DOME */}
+      {showDome && (
+        <motion.section
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 2.5, ease: "easeOut" }}
+          className="fixed inset-0 bg-black flex items-center justify-center"
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 2.5, ease: "easeOut" }}
+            className="w-full h-full"
           >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
+            <DomeGallery
+              fit={0.8}
+              minRadius={600}
+              maxVerticalRotationDeg={5}
+              segments={34}
+              dragDampening={2}
+              grayscale={false}
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+          </motion.div>
+        </motion.section>
+      )}
+
+      {/* 🎵 Background Music */}
+      <audio
+        ref={audioRef}
+        src="/music/Dooron-Dooron.mp3"
+        loop
+        preload="auto"
+      />
+    </main>
   );
 }
